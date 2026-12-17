@@ -1,18 +1,32 @@
-from fastapi import Depends, Header, HTTPException
+import jwt
+from fastapi import Depends, HTTPException
+from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Shop, ShopMember, User
+from app.security import ALGORITHM, SECRET_KEY
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
 
 
 def get_current_user(
-    x_user_id: int = Header(...), db: Session = Depends(get_db)
+    token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)
 ) -> User:
-    # TEMPORARY: real login arrives in Week 2. Never ship this.
-    user = db.get(User, x_user_id)
+    credentials_error = HTTPException(
+        status_code=401,
+        detail="Invalid or expired token",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id = int(payload["sub"])
+    except (jwt.PyJWTError, KeyError, ValueError):
+        raise credentials_error
+    user = db.get(User, user_id)
     if user is None:
-        raise HTTPException(status_code=401, detail="Unknown user")
+        raise credentials_error
     return user
 
 
