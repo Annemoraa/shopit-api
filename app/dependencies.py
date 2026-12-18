@@ -54,3 +54,22 @@ def require_shop_member(
             status_code=403, detail="You are not a member of this shop"
         )
     return shop
+
+
+def require_shop_owner(
+    shop: Shop = Depends(get_shop_or_404),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Shop:
+    member = db.scalar(
+        select(ShopMember).where(
+            ShopMember.shop_id == shop.id,
+            ShopMember.user_id == user.id,
+            ShopMember.role == "owner",
+        )
+    )
+    if member is None:
+        raise HTTPException(
+            status_code=403, detail="Only the shop owner can do this"
+        )
+    return shop
