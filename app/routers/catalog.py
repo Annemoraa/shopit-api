@@ -4,7 +4,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.dependencies import get_shop_or_404, require_shop_member
+from app.dependencies import (
+    get_shop_or_404,
+    require_shop_member,
+    require_shop_owner,
+)
 from app.models import Category, Product, Shop
 from app.schemas.catalog import (
     CategoryCreate,
@@ -12,6 +16,7 @@ from app.schemas.catalog import (
     ProductCreate,
     ProductPage,
     ProductRead,
+    ProductUpdate,
 )
 from app.utils import slugify
 
@@ -107,3 +112,56 @@ def get_product(
     if product is None:
         raise HTTPException(status_code=404, detail="Product not found")
     return product
+
+
+@router.patch("/products/{product_id}", response_model=ProductRead)
+def update_product(
+    product_id: int,
+    data: ProductUpdate,
+    shop: Shop = Depends(require_shop_member),
+    db: Session = Depends(get_db),
+):
+    product = db.scalar(
+        select(Product).where(
+            Product.id == product_id,
+            Product.shop_id == shop.id,
+            Product.is_active.is_(True),
+        )
+    )
+    if product is None:
+        raise HTTPException(status_code=404, detail="Product not found")
+
+    changes = data.model_dump(exclude_unset=True)
+    category_id = changes.get("category_id")
+    if category_id is not None:
+        category = db.scalar(
+            select(Category).where(
+                Category.id == category_id, Category.shop_id == shop.id
+            )
+        )
+        if category is None:
+            raise HTTPException(status_code=422, detail="Category not found in this shop")
+    for field, value in changes.items():
+        setattr(product, field, value)
+    db.commit()
+    db.refresh(product)
+    return product
+
+
+@router.delete("/products/{product_id}", status_code=204)
+def delete_product(
+    product_id: int,
+    shop: Shop = Depends(require_shop_owner),
+    db: Session = Depends(get_db),
+):
+    product = db.scalar(
+        select(Product).where(
+            Product.id == product_id,
+            Product.shop_id == shop.id,
+            Product.is_active.is_(True),
+        )
+    )
+    if product is None:
+        raise HTTPException(status_code=404, detail="Product not found")
+    product.is_active = False
+    db.commit()
