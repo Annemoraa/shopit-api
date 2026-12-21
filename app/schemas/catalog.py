@@ -57,3 +57,15 @@ class ProductUpdate(BaseModel):
     image_url: str | None = Field(default=None, max_length=500)
     is_featured: bool | None = None
     category_id: int | None = None
+
+
+class ProductPublic(BaseModel):
+    id: int
+    shop_id: int
+    category_id: int | None = None
+    name: str
+    description: str | None = None
+    price: Decimal
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
