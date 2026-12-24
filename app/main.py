@@ -1,4 +1,5 @@
 # app/main.py
+from app.routers import auth, shops, catalog, public, cart, orders
 from app.routers import auth, shops, catalog, public, cart
 from fastapi import FastAPI
 
@@ -17,3 +18,4 @@ app.include_router(shops.router)
 app.include_router(catalog.router)
 app.include_router(public.router)
 app.include_router(cart.router)
+app.include_router(orders.router)
